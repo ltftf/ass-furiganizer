@@ -590,7 +590,11 @@ try {
       continue;
     }
     if (generateBlueprint && !inputSubName.endsWith(".bp")) {
-      const blueprintFile = setExtension(inputSubFile, "bp");
+      const blueprintFile = setExtension(
+        inputSubFile.startsWith(ospath.tmp())
+          ? outputSubFile
+          : inputSubFile,
+        "bp");
       try {
         info("generating the blueprint...");
         await fs.writeFile(blueprintFile, subs.generateBlueprint(), "utf-8");
