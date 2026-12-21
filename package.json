@@ -1,14 +1,15 @@
 {
   "name": "ass-furiganizer",
   "type": "module",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "scripts": {
     "build": "esbuild src/index.ts src/configApp.ts --outdir=bin/ --bundle --platform=node --format=esm --packages=external --sourcemap",
     "test-dev": "DIR=~/Desktop ; VID_EXT=mkv ; npm run build && clear && NODE_OPTIONS=--enable-source-maps node bin/index.js -i $DIR/*.srt -v $DIR/*.$VID_EXT && mpv $DIR/*.$VID_EXT > /dev/null 2>&1",
     "test-visual": "npm run build && clear && NODE_OPTIONS=--enable-source-maps tsx tests/test-visual.ts",
     "test-visual-fonts": "npm run build && clear && NODE_OPTIONS=--enable-source-maps node tests/test-fonts.js",
     "test-clean": "cd tests && rm -f videos/*.ass generated*/* _test*",
-    "test": "tsx --test -- tests/code/utils/* tests/code/*.js"
+    "test": "tsx --test -- tests/code/utils/* tests/code/*.js",
+    "prepack": "npm run build"
   },
   "bin": {
     "furiganize": "bin/index.js",
@@ -41,7 +42,7 @@
   "devDependencies": {
     "@types/d3-color": "^3.1.3",
     "@types/fontkit": "^2.0.9",
-    "@types/node": "^26.6.12",
+    "@types/node": "^26.6.6",
     "@types/ospath": "^1.2.3",
     "@types/prompts": "^2.4.9",
     "@types/subset-font": "^2.3.0",
@@ -49,8 +50,8 @@
     "async": "^3.2.6",
     "esbuild": "^0.28.2",
     "ora": "^10.0.0",
-    "tsx": "^4.23.16",
-    "typescript": "^7.1.2"
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",

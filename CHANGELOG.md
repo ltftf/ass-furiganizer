@@ -36,8 +36,18 @@
 
 - use_inline_furigana only works with the normal ascii parentheses
 
-## [1.3.1] - 2026-12-21
+## [1.4.0] - 2026-11-18
+
+### Added
+
+- automatically use JPN subtitles attached to the .mkv video
+- remove_unsupported_chars option
+- --verbose option
+
+### Changed
+
+- config file is created on the first program run instead of the `postinstall` script
 
 ### Fixed
 
-- the problem with overlapping dialogues where they would drift away if a lot of consecutive dialogues start sooner than the last one ends. Now if an older dialogue disappears all the ones above it collapse downwards
+- incorrect placement of chunks that contain spaces
