@@ -139,7 +139,7 @@ export class VideoSubs {
       throw "found no subtitles in the SRT file";
     }
 
-    info("stripping any HTML tags...");
+    info("stripping any HTML styling tags...");
     for (const dialogue of parsedSrt) {
       const lines = dialogue.lines;
       for (let i = 0; i < lines.length; i++) {
@@ -275,6 +275,7 @@ export class VideoSubs {
       }
     }
 
+    info("checking for some limitations...");
     for (let i = 0; i < this.dialogues.length - 1; i++) {
       const dialogue = this.dialogues[i];
       const dialogueNext = this.dialogues[i + 1];
