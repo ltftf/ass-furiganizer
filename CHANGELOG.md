@@ -51,3 +51,9 @@
 ### Fixed
 
 - incorrect placement of chunks that contain spaces
+
+## [1.4.1] - 2026-12-21
+
+### Fixed
+
+- the problem with overlapping dialogues where they would drift away if a lot of consecutive dialogues start sooner than the last one ends. Now if an older dialogue disappears all the ones above it collapse downwards
