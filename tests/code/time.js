@@ -1,6 +1,6 @@
-import { describe, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert";
-import { setDialoguesShift, secondsToTime, timeToSeconds } from '../../src/time.js'
+import { setDialoguesShift, secondsToTime, timeToSeconds, shiftTime } from '../../src/time.js'
 
 test("secondsToTime()", () => {
   for (const [seconds, result] of [
@@ -23,7 +23,6 @@ test("secondsToTime()", () => {
     [3600 * 48, "48:00:00.00"],
     [3600 * 5 + 45 * 60 + 31.75, "5:45:31.75"],
     [0, "0:00:00.00"],
-    [-1, ""],
   ]) {
     assert.strictEqual(secondsToTime(seconds), result);
   }
@@ -38,13 +37,13 @@ test("secondsToTime()", () => {
     [60, -1.99, "0:00:58.01"],
     [60, -1.999, "0:00:58.00"],
     [60, -60, "0:00:00.00"],
-    [60, -70, ""],
   ]) {
     setDialoguesShift(shift);
-    assert.strictEqual(secondsToTime(seconds), result);
+    const shiftedSeconds = shiftTime(seconds);
+    assert.strictEqual(secondsToTime(shiftedSeconds), result);
   }
   // 595 hours or more should throw an error
-  assert.throws(() => secondsToTime(3600 * 596));
+  assert.throws(() => shiftTime(3600 * 596));
 });
 
 

@@ -5,12 +5,13 @@
  */
 import { exec, spawn } from "child_process";
 import fs from "fs/promises";
-import path from "path";
+import path, { join } from "path";
 import { stringifyTOML } from "confbox";
 import ora from 'ora';
 import chalk from "chalk";
 import { config_params, CONFIG_NAME, CONFIG_PATH } from "./getConfigParams.js";
 import { Param } from "../src/types.js";
+import { secondsToTime } from "../src/time.js";
 
 const spinner = ora({
   spinner: { frames: [' ', '.', '..', '...'], interval: 100 },
@@ -20,6 +21,7 @@ const spinner = ora({
 
 function log(str: string) {
   spinner.suffixText += "\n" + str.trim();
+  // console.log(str.trim());
 }
 
 async function run(opts: any, video: string, draw?: string[]) {
@@ -146,7 +148,118 @@ const textSize = [
   `box#0:${42 + 28}:${width}:1:debf92:1`,
   `box#0:${height - 71}:${width}:1:debf92:1`,
   `box#0:${height - 71 * 2}:${width}:1:debf92:1`,
-]
+];
+
+/**
+ * compile dialogue overlap collapse test
+ */
+const overlapCollapseFile = "overlap-collapse_generated.srt";
+{
+  const lines = [
+    "Phasellus fermentum",
+    "netus dictum",
+    "具体的な見出しを",
+    "想定します",
+  ];
+  const tests = [
+    //           #########
+    //      #########
+    // ########
+    [
+      [0, 1.5],
+      [1, 2.5],
+      [2, 3.5],
+    ],
+    //   ###  ###
+    // ############
+    [
+      [0, 2],
+      [0.3, 0.8],
+      [1.2, 1.7],
+    ],
+    //      #######
+    //   ########
+    // #######
+    [
+      [0, 1.5],
+      [0.4, 1.8],
+      [0.8, 2],
+    ],
+    //             ######
+    //           ######
+    //         ######
+    //      ################
+    //   ######
+    // ########################
+    [
+      [0, 5],
+      [0.6, 1.8],
+      [1.2, 4.4],
+      [1.8, 3],
+      [2.2, 3.4],
+      [2.6, 3.8],
+    ],
+    //          ########
+    //      #########
+    //   #####
+    // ###########
+    [
+      [0, 2.4],
+      [0.6, 1.6],
+      [1.2, 3],
+      [2, 3.6],
+    ],
+    // #######
+    // #####
+    // ###
+    // ##############
+    // #########
+    [
+      [0, 1.8],
+      [0, 2.8],
+      [0, 0.8],
+      [0, 1.2],
+      [0, 1.6],
+    ],
+    //      ##########
+    //    ####
+    //    ####
+    //    ####
+    // ############
+    [
+      [0, 2.6],
+      [0.8, 1.6],
+      [0.8, 1.6],
+      [0.8, 1.6],
+      [1.2, 3.2],
+    ],
+  ];
+  const srtDialogues: string[] = [];
+  let i = 0;
+  let offset = 0;
+  for (const test of tests) {
+    for (const line of test) {
+      line[0] += offset;
+      line[1] += offset;
+      srtDialogues.push(
+        [
+          ++i,
+          `${secondsToTime(line[0])} --> ${secondsToTime(line[1])}`,
+          lines[(i - 1) % lines.length]
+        ].join("\n")
+      );
+    }
+    offset = 0;
+    for (const line of test) {
+      if (line[1] > offset) {
+        offset = line[1];
+      }
+    }
+    offset += 1;
+  }
+  await fs.writeFile(join(import.meta.dirname, "subs", overlapCollapseFile), srtDialogues.join("\n\n"));
+}
+
 
 const tests: TestBlock[] = [
   {
@@ -221,6 +334,37 @@ const tests: TestBlock[] = [
         ["positioning.position", pos],
         ["positioning.furigana_offset", furiganaOffset],
         ["positioning.line_distance", lineDistance],
+      ] as Test
+    }),
+  },
+  {
+    explanation: "Test dialogue overlap collapse",
+    sub: overlapCollapseFile,
+    video: "overlap-collapse.mp4",
+    tests: [
+      2, 8,
+      // 1, 3, 7, 9,
+    ].map((pos) => {
+      return [
+        ["positioning.position", pos],
+        // ["positioning.furigana_offset", 8],
+        // ["positioning.line_distance", 20],
+        // ["positioning.margin", 40],
+      ] as Test
+    }),
+  },
+  {
+    explanation: "Test dialogue overlap collapse with multiple line dialogues",
+    sub: "overlap-collapse-multiple-line.srt",
+    video: "overlap.mp4",
+    tests: [2, 8].map((pos) => {
+      return [
+        ["positioning.position", pos],
+        ["positioning.furigana_offset", 7],
+        ["positioning.line_distance", 10],
+        ["positioning.margin", 20],
+        ["styles.text.fontsize", 25],
+        ["styles.furigana.fontsize", 12],
       ] as Test
     }),
   },

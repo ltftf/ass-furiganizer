@@ -4,7 +4,7 @@ import KuromojiAnalyzer from "kuroshiro-analyzer-kuromoji";
 import MecabAnalyzer from "kuroshiro-analyzer-mecab";
 import { Chunk, Dialogue, Line } from "./types.js";
 import { NodeType, parse } from "node-html-parser";
-import { secondsToTime } from "./time.js";
+import { shiftTime } from "./time.js";
 
 let _kuroshiro: any;
 try {
@@ -34,17 +34,17 @@ export async function furiganize(srt: SrtDialogue[]): Promise<Dialogue[]> {
   }
   const dialogues: Dialogue[] = [];
   for (const srtBlock of srt) {
-    let startTime = secondsToTime(srtBlock.startSeconds);
-    const endTime = secondsToTime(srtBlock.endSeconds);
-    if (!startTime && !endTime) {
+    let startSeconds = shiftTime(srtBlock.startSeconds);
+    const endSeconds = shiftTime(srtBlock.endSeconds);
+    if (startSeconds < 0 && endSeconds < 0) {
       continue;
     }
-    if (!startTime) {
-      startTime = "0:00:00.00";
+    if (startSeconds < 0) {
+      startSeconds = 0;
     }
     const dialogue: Dialogue = {
-      startTime,
-      endTime,
+      startSeconds,
+      endSeconds,
       lines: [],
       opaqueBox: "",
       position: srtBlock.position,

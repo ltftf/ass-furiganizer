@@ -14,12 +14,15 @@ export type Chunk = {
   };
 };
 export type Line = Chunk[];
+export type Lines = Line[];
 export interface Dialogue {
-  startTime: string;
-  endTime: string;
-  lines: Line[];
+  startSeconds: number;
+  endSeconds: number;
+  lines: Lines;
   opaqueBox: string;
   position?: number;
+  originalEndSeconds?: number,
+  onTopOf?: Lines[],
 }
 
 /**

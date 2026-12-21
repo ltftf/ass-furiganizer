@@ -1,13 +1,14 @@
 import { Font } from "fontkit";
 import {
+  AxesArray,
   Chunk,
   Dialogue,
   Line,
+  Lines,
   PositionCoors,
   VerticalPadding
 } from "./types.js";
 import { VideoSubs } from "./VideoSubs.js";
-import { timeToSeconds } from "./time.js";
 import { getUnicodeHex } from "./utils/string.js";
 import { AppError } from "./customErrors.js";
 
@@ -30,8 +31,8 @@ function verifyMetricValue(value: number, char: string, allowInfinity?: boolean)
 }
 
 function positionSubs(subs: VideoSubs) {
-  const params = subs.params.positioning;
-  const styles = subs.params.styles;
+  const params = subs.getParams().positioning;
+  const styles = subs.getParams().styles;
 
   const textRatio = _fontMetricHeight / styles.text.fontsize;
   const furiganaRatio = _fontMetricHeight / styles.furigana.fontsize;
@@ -51,11 +52,6 @@ function positionSubs(subs: VideoSubs) {
       for (const chunk of line) {
         shiftChunk(chunk, px, axis);
       }
-    }
-  }
-  function shiftAllDialogues(px: number, axis: keyof PositionCoors) {
-    for (const dialogue of subs.dialogues) {
-      shiftDialogue(dialogue, px, axis);
     }
   }
   function shiftTillEndOfLine(px: number, startFromChunk: Chunk, line: Line) {
@@ -167,7 +163,7 @@ function positionSubs(subs: VideoSubs) {
     }
     return { line: widestLine, width: maxWidth };
   }
-  function getDialogueHeight(lines: Line[]): number {
+  function getDialogueHeight(lines: Lines): number {
     const topLine = lines[0];
     const bottomLine = lines[lines.length - 1];
 
@@ -187,22 +183,36 @@ function positionSubs(subs: VideoSubs) {
     return bottom - top;
   }
 
-  /**
-   * perform initial placement at the bottom left
-   * corner aligned to the left border (start)
-   */
-  const unfinishedDialogues: { endSec: number, shift: number }[] = [];
-  for (let di = 0; di < subs.dialogues.length; di++) {
-    const { lines } = subs.dialogues[di];
-    let yPos = _resY - styles.text.fontsize - unfinishedDialogues.reduce(
-      (a, b) => (
-        a + (b.shift + params.line_distance) *
-        ([7, 8, 9].includes(params.position) ? -1 : 1)
-      ),
-      0,
-    );
-    for (let li = lines.length - 1; li >= 0; li--) {
-      const line = lines[li];
+  if (params.align === "auto") {
+    if ([1, 4, 7].includes(params.position)) {
+      params.align = "start";
+    } else if ([3, 6, 9].includes(params.position)) {
+      params.align = "end";
+    } else {
+      params.align = "center";
+    }
+  }
+
+  let box: typeof styles.opaque_box | undefined;
+  if (styles.opaque_box?.enable) {
+    box = styles.opaque_box;
+    if (typeof box.padding === "number") {
+      box.padding = [box.padding, box.padding];
+    }
+  }
+
+  const dialogues = subs.getDialogues();
+
+  for (const dialogue of dialogues) {
+    const lines = dialogue.lines;
+
+    /**
+     * perform initial placement at the bottom left
+     * corner aligned to the left border (start)
+     */
+    let yPos = _resY - styles.text.fontsize;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i];
       const padding = getLinePadding(line);
       yPos += padding.text.bottom;
       let xPos = -padding.left;
@@ -244,40 +254,30 @@ function positionSubs(subs: VideoSubs) {
         yPos -= styles.furigana.fontsize + params.furigana_offset -
           padding.furi!.bottom - padding.furi!.top;
       }
-
     }
+
     /**
-     * prevent dialogue overlap
+     * shift the overlapping dialogues
      */
-    if (di < subs.dialogues.length - 1) {
-      if (
-        timeToSeconds(subs.dialogues[di + 1].startTime) <
-        timeToSeconds(subs.dialogues[di].endTime)
-      ) {
-        unfinishedDialogues.push({
-          endSec: timeToSeconds(subs.dialogues[di].endTime),
-          shift: getDialogueHeight(subs.dialogues[di].lines),
-        });
-      } else {
-        while (unfinishedDialogues.length) {
-          if (
-            unfinishedDialogues[unfinishedDialogues.length - 1].endSec <=
-            timeToSeconds(subs.dialogues[di + 1].startTime)
-          ) {
-            unfinishedDialogues.pop();
-          } else {
-            break;
+    if (dialogue.onTopOf) {
+      let shift = 0;
+      for (const dialogueLines of dialogue.onTopOf) {
+        shift += getDialogueHeight(dialogueLines) + params.line_distance;
+      }
+      shift *= [7, 8, 9].includes(params.position) ? 1 : -1;
+      for (const lines of dialogue.lines) {
+        for (const line of lines) {
+          line.position.text.y += shift;
+          if (line.furigana) {
+            line.position.furigana.y += shift;
           }
         }
       }
     }
-  }
 
-  /**
-   * prevent furigana overlap
-   */
-  for (const dialogue of subs.dialogues) {
-    const { lines } = dialogue;
+    /**
+     * prevent furigana overlap
+     */
     for (const line of lines) {
       for (let r = 0; r < line.length; r++) {
         const rightChunk = line[r];
@@ -297,28 +297,16 @@ function positionSubs(subs: VideoSubs) {
         }
       }
     }
-  }
 
-  /**
-   * align subs:
-   * start:  all lines start where the widest line starts
-   * end:    all lines end where widest line ends
-   * center: lines are centered relative to the widest line
-   * auto:   'center' for centered position, 'start' for left-side position,
-   *         'end' for right-side position
-   */
-  if (params.align === "auto") {
-    if ([1, 4, 7].includes(params.position)) {
-      params.align = "start";
-    } else if ([3, 6, 9].includes(params.position)) {
-      params.align = "end";
-    } else {
-      params.align = "center";
-    }
-  }
-  if (params.align !== "start") {
-    for (const dialogue of subs.dialogues) {
-      const { lines } = dialogue;
+    /**
+     * align subs:
+     * start:  all lines start where the widest line starts
+     * end:    all lines end where widest line ends
+     * center: lines are centered relative to the widest line
+     * auto:   'center' for centered position, 'start' for left-side position,
+     *         'end' for right-side position
+     */
+    if (params.align !== "start") {
       const widestLine = getWidestLine(lines);
       for (const line of lines) {
         if (line !== widestLine.line) {
@@ -331,14 +319,11 @@ function positionSubs(subs: VideoSubs) {
         }
       }
     }
-  }
 
-  /**
-   * position subs on the screen
-   */
-  if (params.position !== 1) {
-    for (const dialogue of subs.dialogues) {
-      const { lines } = dialogue;
+    /**
+     * position subs on the screen
+     */
+    if (params.position !== 1) {
       const { width } = getWidestLine(lines);
       const height = getDialogueHeight(lines);
       let shiftX = 0;
@@ -362,50 +347,39 @@ function positionSubs(subs: VideoSubs) {
       shiftDialogue(dialogue, shiftX, "x");
       shiftDialogue(dialogue, shiftY, "y");
     }
-  }
 
-  /**
-   * add margin
-   */
-  if ([1, 4, 7].includes(params.position)) {
-    shiftAllDialogues(params.margin, "x");
-  }
-  if ([3, 6, 9].includes(params.position)) {
-    shiftAllDialogues(-params.margin, "x");
-  }
-  if ([7, 8, 9].includes(params.position)) {
-    shiftAllDialogues(params.margin, "y");
-  }
-  if ([1, 2, 3].includes(params.position)) {
-    shiftAllDialogues(-params.margin, "y");
-  }
-
-  /**
-   * shift
-   */
-  if (params.shift) {
-    const [x, y] = params.shift;
-    shiftAllDialogues(x, "x");
-    shiftAllDialogues(y, "y");
-  }
-
-  /**
-   * generate opaque box
-   */
-  if (styles.opaque_box?.enable) {
-    const box = styles.opaque_box;
-
-    let paddingVertical: number, paddingHorizontal: number;
-    if (typeof box.padding === "number") {
-      paddingVertical = box.padding;
-      paddingHorizontal = box.padding;
-    } else {
-      paddingVertical = box.padding[1];
-      paddingHorizontal = box.padding[0];
+    /**
+     * add margin
+     */
+    if ([1, 4, 7].includes(params.position)) {
+      shiftDialogue(dialogue, params.margin, "x");
+    }
+    if ([3, 6, 9].includes(params.position)) {
+      shiftDialogue(dialogue, -params.margin, "x");
+    }
+    if ([7, 8, 9].includes(params.position)) {
+      shiftDialogue(dialogue, params.margin, "y");
+    }
+    if ([1, 2, 3].includes(params.position)) {
+      shiftDialogue(dialogue, -params.margin, "y");
     }
 
-    for (const dialogue of subs.dialogues) {
-      const dialogueHeight = getDialogueHeight(dialogue.lines);
+    /**
+     * shift
+     */
+    if (params.shift) {
+      const [x, y] = params.shift;
+      shiftDialogue(dialogue, x, "x");
+      shiftDialogue(dialogue, y, "y");
+    }
+
+    /**
+     * generate opaque box
+     */
+    if (box) {
+      const [paddingVertical, paddingHorizontal] = box.padding as AxesArray;
+
+      const dialogueHeight = getDialogueHeight(lines);
 
       if (
         paddingVertical < -dialogueHeight / 2 ||
@@ -543,10 +517,12 @@ export function processSubs(
     .reduce((sum, n) => sum + n, 0) / includeValuesCount;
 
   const percentDiff = (_fontMetricHeight - charSizeAvg) / charSizeAvg;
-  subs.params.styles.text.fontsize *= 1 + percentDiff;
-  subs.params.styles.furigana.fontsize *= 1 + percentDiff;
+  const styles = subs.getParams().styles;
+  styles.text.fontsize *= 1 + percentDiff;
+  styles.furigana.fontsize *= 1 + percentDiff;
 
-  for (const subsInstance of subs.getInstanesByPosition()) {
+  subs.splitByPosition();
+  for (const subsInstance of VideoSubs.getInstances()) {
     positionSubs(subsInstance);
   }
 }

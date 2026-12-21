@@ -1,20 +1,93 @@
 import { fromSrt } from "@ltftf/srt-parser-2";
-import { Blueprint, BpChunk, BpLine, ConfigParams, Dialogue, Line } from "./types.js";
+import { Blueprint, BpChunk, BpLine, ConfigParams, Dialogue, Line, Lines } from "./types.js";
 import { furiganize } from "./kuroshiro.js";
 import { readFile } from "fs/promises";
 import json5 from "json5";
 import { EOL } from "os";
-import { processAssTime, timeToSeconds } from "./time.js";
+import { secondsToTime, shiftTime, timeToSeconds } from "./time.js";
 import chalk from "chalk";
 import { removeDuplicates } from "./utils/string.js";
 import { info, warning } from "./log.js";
 
 export class VideoSubs {
-  public dialogues: Dialogue[] = [];
-  public params!: ConfigParams;
+  private dialogues: Dialogue[] = [];
+  private params!: ConfigParams;
+  private static instances: VideoSubs[] = [];
 
-  public getInstanesByPosition() {
-    const instances: VideoSubs[] = [];
+  public getDialogues() {
+    return this.dialogues;
+  }
+  public getParams() {
+    return this.params;
+  }
+  public static getInstances() {
+    return this.instances;
+  }
+
+  private handleDialogueOverlap() {
+    const getLines = (dialogues: Dialogue[]): Lines[] => dialogues.map(d => d.lines);
+    const getEndSeconds = (dialogue: Dialogue) => dialogue.originalEndSeconds ?? dialogue.endSeconds;
+
+    const additionalDialogues: Dialogue[] = [];
+    for (let i = 0; i < this.dialogues.length; i++) {
+      const dialogue = this.dialogues[i];
+      const belowDialogues: Dialogue[] = [];
+      for (let j = 0; j < i; j++) {
+        const prevDialogue = this.dialogues[j];
+        if (dialogue.startSeconds < getEndSeconds(prevDialogue)) {
+          belowDialogues.push(prevDialogue);
+        }
+      }
+      if (!belowDialogues.length) {
+        continue;
+      }
+
+      belowDialogues.sort((a: Dialogue, b: Dialogue) => getEndSeconds(a) - getEndSeconds(b));
+      let currentPart = dialogue;
+      currentPart.onTopOf = getLines(belowDialogues);
+      while (belowDialogues.length) {
+        const endingSoon: Dialogue[] = [];
+        let time!: number;
+        for (const d of belowDialogues) {
+          if (!endingSoon.length) {
+            endingSoon.push(d);
+            time = getEndSeconds(d);
+          } else {
+            if (getEndSeconds(d) === time) {
+              endingSoon.push(d);
+            } else {
+              break;
+            }
+          }
+        }
+        if (currentPart.endSeconds > time) {
+          const nextPart = structuredClone(currentPart);
+
+          currentPart.originalEndSeconds = currentPart.endSeconds;
+          currentPart.endSeconds = time;
+          nextPart.startSeconds = time;
+
+          belowDialogues.splice(0, endingSoon.length);
+          nextPart.onTopOf = getLines(belowDialogues);
+
+          additionalDialogues.push(nextPart);
+          currentPart = nextPart;
+        } else {
+          belowDialogues.splice(0, endingSoon.length);
+        }
+      }
+    }
+    for (const d of additionalDialogues) {
+      for (let i = this.dialogues.length - 1; i >= 0; i--) {
+        if (d.startSeconds >= this.dialogues[i].startSeconds) {
+          this.dialogues.splice(i + 1, 0, d);
+          break;
+        }
+      }
+    }
+  }
+
+  public splitByPosition() {
     const positions: number[] = [this.params.positioning.position];
     for (const dialogue of this.dialogues) {
       if (dialogue.position && !positions.includes(dialogue.position)) {
@@ -31,14 +104,13 @@ export class VideoSubs {
           instance.dialogues.push(dialogue);
         }
       }
+      instance.handleDialogueOverlap();
       const params = structuredClone(this.params);
       params.positioning.position = position;
       instance.params = params;
-      instances.push(instance);
+      VideoSubs.instances.push(instance);
     }
-    return instances;
   }
-
 
   public async createFromInputFile(
     inputFile: string,
@@ -71,7 +143,7 @@ export class VideoSubs {
     for (const dialogue of parsedSrt) {
       const lines = dialogue.lines;
       for (let i = 0; i < lines.length; i++) {
-        lines[i] = lines[i].replace(/<\/?(?:b|i|u|font[^>]*)>/g, "");
+        lines[i] = lines[i].replace(/<\/?(?:b|i|u|s|font[^>]*)>/g, "");
       }
     }
 
@@ -179,7 +251,7 @@ export class VideoSubs {
               if (params.miscellaneous.use_inline_furigana) {
                 const inlineFurigana = chunkNext.text.match(/^\(([^)]+)\)/);
                 if (inlineFurigana) {
-                  useInlineFuriganaLines.push(`${dialogue.startTime}: ` + line
+                  useInlineFuriganaLines.push(`${secondsToTime(dialogue.startSeconds)}: ` + line
                     .map(chunk => chunk.text)
                     .join("")
                     .replace(
@@ -206,10 +278,7 @@ export class VideoSubs {
     for (let i = 0; i < this.dialogues.length - 1; i++) {
       const dialogue = this.dialogues[i];
       const dialogueNext = this.dialogues[i + 1];
-      if (
-        timeToSeconds(dialogueNext.startTime) <
-        timeToSeconds(dialogue.endTime)
-      ) {
+      if (dialogueNext.startSeconds < dialogue.endSeconds) {
         const dialogueCount = i + 2;
         if ([4, 5, 6].includes(params.positioning.position)) {
           throw (
@@ -268,8 +337,8 @@ export class VideoSubs {
       const key = keys[i];
       const [startTime, endTime, position] = key.split(" - ");
       const dialogue: Dialogue = {
-        startTime: processAssTime(startTime),
-        endTime: processAssTime(endTime),
+        startSeconds: shiftTime(timeToSeconds(startTime)),
+        endSeconds: shiftTime(timeToSeconds(endTime)),
         lines: [],
         opaqueBox: "",
         position: position ? parseInt(position) : undefined,
@@ -318,7 +387,7 @@ export class VideoSubs {
     let bp = "";
     for (let i = 0; i < this.dialogues.length; i++) {
       const dialogue = this.dialogues[i];
-      let dialogueHeader = `Dialogue ${i + 1} (${dialogue.startTime} - ${dialogue.endTime})`;
+      let dialogueHeader = `Dialogue ${i + 1} (${secondsToTime(dialogue.startSeconds)} - ${secondsToTime(dialogue.endSeconds)})`;
       if (dialogue.position) {
         dialogueHeader += ` [position: ${dialogue.position}]`;
       }

@@ -1,4 +1,4 @@
-import { describe, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert";
 import { booleanToAss, colorToAss } from "../../../src/utils/ass.js";
 

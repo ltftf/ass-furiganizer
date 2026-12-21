@@ -1,7 +1,20 @@
 let _shiftBySec: number | undefined;
 
+const roundSeconds = (seconds: number) => Math.round(seconds * 100) / 100;
+
 export function setDialoguesShift(shiftBySec: number | undefined) {
   _shiftBySec = shiftBySec;
+}
+
+export function shiftTime(seconds: number) {
+  seconds = roundSeconds(seconds);
+  if (_shiftBySec) {
+    seconds += _shiftBySec;
+  }
+  if (seconds >= 595 * 60 * 60) {
+    throw "subtitles more than 595 hours long are not supported";
+  }
+  return seconds;
 }
 
 export function secondsToTime(seconds: number): string {
@@ -16,16 +29,7 @@ export function secondsToTime(seconds: number): string {
    *  a two-digit value in the range [00, 99]. 
    *  You MUST NOT use any more or less than two digits for mm, ss and dd!"
    */
-  seconds = Math.round(seconds * 100) / 100;
-  if (_shiftBySec) {
-    seconds += _shiftBySec;
-  }
-  if (seconds >= 595 * 60 * 60) {
-    throw "subtitles more than 595 hours long are not supported";
-  }
-  if (seconds < 0) {
-    return "";
-  }
+  seconds = roundSeconds(seconds);
   const date = new Date(seconds * 1000);
   const days = Math.floor(seconds / (24 * 60 * 60));
   return (
@@ -44,11 +48,4 @@ export function timeToSeconds(time: string): number {
     sec +
     ds / 100
   );
-}
-
-export function processAssTime(time: string) {
-  if (_shiftBySec) {
-    return secondsToTime(timeToSeconds(time));
-  }
-  return time;
 }

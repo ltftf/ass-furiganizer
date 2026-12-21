@@ -8,6 +8,7 @@ import subsetFont from "subset-font";
 import { VideoSubs } from "./VideoSubs.js";
 import { error } from "./log.js";
 import { PKG_HOMEPAGE, PKG_VERSION } from "./package.js";
+import { secondsToTime } from "./time.js";
 
 export async function compileAss(
   resX: number,
@@ -96,7 +97,7 @@ export async function compileAss(
       }
       throw (
         "could not correctly calculate all the positions for Dialogue: " +
-        `${dialogue.startTime}, '${dialogueText}'`
+        `${secondsToTime(dialogue.startSeconds)}, '${dialogueText}'`
       )
     }
     tags.push(`pos(${round(x)},${round(y)})`);
@@ -186,42 +187,47 @@ export async function compileAss(
     chunksReversed = true;
   }
 
-  for (const dialogue of subs.dialogues) {
-    const { startTime, endTime, lines } = dialogue;
-    for (const line of lines) {
-      for (let i = 0; i < line.length; i++) {
-        const chunk = line[chunksReversed ? Math.abs(i - line.length + 1) : i];
-        addDialogueLine([
-          1, startTime, endTime, TEXT_STYLE_NAME, , 0, 0, 0, ,
-          getDialogueTagBlock(
-            chunk.position.text,
-            params.styles.blur?.text,
-            params.styles.shadow_direction?.text,
-            dialogue,
-          ) + formatText(chunk.text)
-        ]);
-        if (chunk.furigana) {
+  for (const instance of VideoSubs.getInstances()) {
+    for (const dialogue of instance.getDialogues()) {
+      const { startSeconds, endSeconds, lines } = dialogue;
+      for (const line of lines) {
+        for (let i = 0; i < line.length; i++) {
+          const chunk = line[chunksReversed ? Math.abs(i - line.length + 1) : i];
           addDialogueLine([
-            2, startTime, endTime, FURIGANA_STYLE_NAME, , 0, 0, 0, ,
+            1, secondsToTime(startSeconds), secondsToTime(endSeconds),
+            TEXT_STYLE_NAME, , 0, 0, 0, ,
             getDialogueTagBlock(
-              chunk.position.furigana,
-              params.styles.blur?.furigana,
-              params.styles.shadow_direction?.furigana,
+              chunk.position.text,
+              params.styles.blur?.text,
+              params.styles.shadow_direction?.text,
               dialogue,
-            ) + formatText(chunk.furigana)
+            ) + formatText(chunk.text)
           ]);
+          if (chunk.furigana) {
+            addDialogueLine([
+              2, secondsToTime(startSeconds), secondsToTime(endSeconds),
+              FURIGANA_STYLE_NAME, , 0, 0, 0, ,
+              getDialogueTagBlock(
+                chunk.position.furigana,
+                params.styles.blur?.furigana,
+                params.styles.shadow_direction?.furigana,
+                dialogue,
+              ) + formatText(chunk.furigana)
+            ]);
+          }
         }
       }
-    }
-    if (params.styles.opaque_box?.enable) {
-      addDialogueLine([
-        0, startTime, endTime, OPAQUE_BOX_STYLE_NAME, , 0, 0, 0, ,
-        getOpaqueBoxLine(
-          dialogue.opaqueBox,
-          params.styles.blur?.opaque_box,
-          params.styles.shadow_direction?.opaque_box,
-        )
-      ]);
+      if (params.styles.opaque_box?.enable) {
+        addDialogueLine([
+          0, secondsToTime(startSeconds), secondsToTime(endSeconds),
+          OPAQUE_BOX_STYLE_NAME, , 0, 0, 0, ,
+          getOpaqueBoxLine(
+            dialogue.opaqueBox,
+            params.styles.blur?.opaque_box,
+            params.styles.shadow_direction?.opaque_box,
+          )
+        ]);
+      }
     }
   }
 
