@@ -69,3 +69,9 @@
 
 - sort the output dialogues by time to merge the separately processed parts
 - don't add the unnecessary hard space (\h) dialogue
+
+## [1.4.3] - 2026-12-22
+
+### Fixed
+
+- an error with extracting subtitle track

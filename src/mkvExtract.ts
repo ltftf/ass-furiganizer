@@ -91,11 +91,11 @@ export async function extractSrtMatroska(video: string): Promise<string> {
     throw new AppError("no Japanese SRT tracks found");
   }
   let trackId: number;
-  if (jpnSubTracks.length === 1) {
-    trackId = jpnSubTracks[0].id;
+  if (jpnSrtTracks.length === 1) {
+    trackId = jpnSrtTracks[0].id;
   } else {
     trackId = await select({
-      choices: jpnSubTracks.map(track => {
+      choices: jpnSrtTracks.map(track => {
         return {
           name: `track ID: ${track.id} (${track.properties.language})`,
           value: track.id,
