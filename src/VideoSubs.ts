@@ -1,4 +1,4 @@
-import { fromSrt } from "@ltftf/srt-parser-2";
+import { fromSrt, type Dialogue as SrtDialogue } from "@ltftf/srt-parser-2";
 import { Blueprint, BpChunk, BpLine, ConfigParams, Dialogue, Line, Lines } from "./types.js";
 import { furiganize } from "./kuroshiro.js";
 import { readFile } from "fs/promises";
@@ -209,6 +209,7 @@ export class VideoSubs {
     if (!parsedSrt.length) {
       throw "no subtitles to process";
     }
+    parsedSrt.sort((a: SrtDialogue, b: SrtDialogue) => a.startSeconds - b.startSeconds);
 
     info("generating furigana...");
     this.dialogues = await furiganize(parsedSrt);
