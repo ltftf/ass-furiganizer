@@ -57,3 +57,15 @@
 ### Fixed
 
 - the problem with overlapping dialogues where they would drift away if a lot of consecutive dialogues start sooner than the last one ends. Now if an older dialogue disappears all the ones above it collapse downwards
+
+## [1.4.2] - 2026-12-22
+
+### Added
+
+- sort the input subs by the start time in case it's wrong so that the dialogue overlap handling is correct
+- warning about an unexpected subtitle format when extracting from MKV video
+
+### Fixed
+
+- sort the output dialogues by time to merge the separately processed parts
+- don't add the unnecessary hard space (\h) dialogue
