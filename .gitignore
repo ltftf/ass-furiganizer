@@ -2,4 +2,3 @@ bin/
 node_modules/
 tests/generated-*/*
 tests/videos/*.ass
-tests/_*
