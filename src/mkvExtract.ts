@@ -69,14 +69,25 @@ export async function extractSrtMatroska(video: string): Promise<string> {
   }
   const jpnSubTracks = data.tracks.filter(t => {
     return (
-      t.codec === "SubRip/SRT" &&
+      t.type === "subtitles" &&
       (
         t.properties.language === "jpn" ||
         t.properties.language_ietf === "ja"
       )
     );
   });
-  if (!jpnSubTracks.length) {
+  const jpnSrtTracks = jpnSubTracks.filter(t => t.codec === "SubRip/SRT");
+  if (jpnSubTracks.length && !jpnSrtTracks.length) {
+    const trackTypes: string[] = [];
+    for (const track of jpnSubTracks) {
+      const type = track.codec;
+      if (!trackTypes.includes(type)) {
+        trackTypes.push(type);
+      }
+    }
+    warning(`found Japanese subtitle track(s) of type ${trackTypes.join(", ")}. Expecting tracks of type SubRip/SRT`);
+  }
+  if (!jpnSrtTracks.length) {
     throw new AppError("no Japanese SRT tracks found");
   }
   let trackId: number;

@@ -151,6 +151,7 @@ export interface MatroskaData {
       language: string,
       language_ietf: string,
     },
+    type: string,
   }[],
   warnings?: string[],
   errors?: string[],
