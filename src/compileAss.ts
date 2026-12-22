@@ -197,6 +197,9 @@ export async function compileAss(
       for (const line of lines) {
         for (let i = 0; i < line.length; i++) {
           const chunk = line[chunksReversed ? Math.abs(i - line.length + 1) : i];
+          if (chunk.text === " ") {
+            continue;
+          }
           assDialogues.push([
             1, startSeconds, endSeconds,
             TEXT_STYLE_NAME, , 0, 0, 0, ,
