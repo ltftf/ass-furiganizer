@@ -108,6 +108,9 @@ export async function compileAss(
     addLine("Style: " + values.join(","));
   }
   function addDialogueLine(values: any[]) {
+    for (let i = 1; i <= 2; i++) {
+      values[i] = secondsToTime(values[i]);
+    }
     addLine("Dialogue: " + values.join(","));
   }
   const TEXT_STYLE_NAME = "Text";
@@ -187,14 +190,15 @@ export async function compileAss(
     chunksReversed = true;
   }
 
+  const assDialogues: any[] = [];
   for (const instance of VideoSubs.getInstances()) {
     for (const dialogue of instance.getDialogues()) {
       const { startSeconds, endSeconds, lines } = dialogue;
       for (const line of lines) {
         for (let i = 0; i < line.length; i++) {
           const chunk = line[chunksReversed ? Math.abs(i - line.length + 1) : i];
-          addDialogueLine([
-            1, secondsToTime(startSeconds), secondsToTime(endSeconds),
+          assDialogues.push([
+            1, startSeconds, endSeconds,
             TEXT_STYLE_NAME, , 0, 0, 0, ,
             getDialogueTagBlock(
               chunk.position.text,
@@ -204,8 +208,8 @@ export async function compileAss(
             ) + formatText(chunk.text)
           ]);
           if (chunk.furigana) {
-            addDialogueLine([
-              2, secondsToTime(startSeconds), secondsToTime(endSeconds),
+            assDialogues.push([
+              2, startSeconds, endSeconds,
               FURIGANA_STYLE_NAME, , 0, 0, 0, ,
               getDialogueTagBlock(
                 chunk.position.furigana,
@@ -218,8 +222,8 @@ export async function compileAss(
         }
       }
       if (params.styles.opaque_box?.enable) {
-        addDialogueLine([
-          0, secondsToTime(startSeconds), secondsToTime(endSeconds),
+        assDialogues.push([
+          0, startSeconds, endSeconds,
           OPAQUE_BOX_STYLE_NAME, , 0, 0, 0, ,
           getOpaqueBoxLine(
             dialogue.opaqueBox,
@@ -229,6 +233,10 @@ export async function compileAss(
         ]);
       }
     }
+  }
+  assDialogues.sort((a: any[], b: any[]) => a[1] - b[1]);
+  for (const dialogue of assDialogues) {
+    addDialogueLine(dialogue);
   }
 
   return assData;
